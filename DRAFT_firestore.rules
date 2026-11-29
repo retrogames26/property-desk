@@ -1,0 +1,362 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isEmailVerified() && request.auth.uid == userId;
+    }
+
+    // Zero-DB-read check safe for allow list queries
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        isEmailVerified() &&
+        request.auth.token.email == 'ask.automotivemail@gmail.com';
+    }
+
+    // Full admin check for single-doc/write rules
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        isEmailVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'phone', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'role', 'phone', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.role in ['admin', 'agent'] &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidClient(data, clientId) {
+      return data.keys().hasAll([
+          'clientId', 'fullName', 'phoneNumber', 'email', 'realtorId', 'propertyId',
+          'requirements', 'preferredVisitDate', 'preferredTime', 'assignedAgentEmails', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clientId', 'fullName', 'phoneNumber', 'email', 'realtorId', 'propertyId',
+          'requirements', 'preferredVisitDate', 'preferredTime', 'assignedAgentEmails', 'createdAt'
+        ]) &&
+        isValidId(data.clientId) && data.clientId == clientId &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.phoneNumber is string && data.phoneNumber.size() >= 3 && data.phoneNumber.size() <= 40 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.realtorId is string && data.realtorId.size() <= 128 &&
+        data.propertyId is string && data.propertyId.size() <= 128 &&
+        data.requirements is string && data.requirements.size() <= 1000 &&
+        data.preferredVisitDate is string && data.preferredVisitDate.size() <= 20 &&
+        data.preferredTime is string && data.preferredTime.size() <= 20 &&
+        data.assignedAgentEmails is list && data.assignedAgentEmails.size() <= 10 &&
+        (data.assignedAgentEmails.size() == 0 || data.assignedAgentEmails[0] is string) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRealtor(data, realtorId) {
+      return data.keys().hasAll(['realtorId', 'fullName', 'agencyName', 'phoneNumber', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['realtorId', 'fullName', 'agencyName', 'phoneNumber', 'email', 'createdAt']) &&
+        isValidId(data.realtorId) && data.realtorId == realtorId &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.agencyName is string && data.agencyName.size() >= 1 && data.agencyName.size() <= 140 &&
+        data.phoneNumber is string && data.phoneNumber.size() >= 3 && data.phoneNumber.size() <= 40 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAgent(data, agentId) {
+      return data.keys().hasAll([
+          'agentId', 'userUid', 'fullName', 'phoneNumber', 'email',
+          'workingDays', 'workingHours', 'unavailableDates', 'active', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'agentId', 'userUid', 'fullName', 'phoneNumber', 'email',
+          'workingDays', 'workingHours', 'unavailableDates', 'active', 'createdAt'
+        ]) &&
+        isValidId(data.agentId) && data.agentId == agentId &&
+        data.userUid is string && data.userUid.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.phoneNumber is string && data.phoneNumber.size() >= 3 && data.phoneNumber.size() <= 40 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.workingDays is list && data.workingDays.size() <= 7 &&
+        (data.workingDays.size() == 0 || data.workingDays[0] is string) &&
+        data.workingHours is map &&
+        data.workingHours.keys().hasAll(['start', 'end']) &&
+        data.workingHours.keys().hasOnly(['start', 'end']) &&
+        data.workingHours.start is string && data.workingHours.start.size() == 5 &&
+        data.workingHours.end is string && data.workingHours.end.size() == 5 &&
+        data.unavailableDates is list && data.unavailableDates.size() <= 60 &&
+        (data.unavailableDates.size() == 0 || data.unavailableDates[0] is string) &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidProperty(data, propertyId) {
+      return data.keys().hasAll([
+          'propertyId', 'propertyName', 'address', 'propertyType',
+          'price', 'visitDuration', 'availability', 'imageKey', 'active'
+        ]) &&
+        data.keys().hasOnly([
+          'propertyId', 'propertyName', 'address', 'propertyType',
+          'price', 'visitDuration', 'availability', 'imageKey', 'active'
+        ]) &&
+        isValidId(data.propertyId) && data.propertyId == propertyId &&
+        data.propertyName is string && data.propertyName.size() >= 2 && data.propertyName.size() <= 140 &&
+        data.address is string && data.address.size() >= 4 && data.address.size() <= 200 &&
+        data.propertyType in ['Manor', 'Townhouse', 'Foundry Loft', 'Abbey Estate', 'Commercial'] &&
+        data.price is number && data.price >= 0 && data.price <= 1000000000 &&
+        data.visitDuration is number && data.visitDuration >= 15 && data.visitDuration <= 240 &&
+        data.availability is map &&
+        data.availability.keys().hasAll(['days', 'startTime', 'endTime']) &&
+        data.availability.keys().hasOnly(['days', 'startTime', 'endTime']) &&
+        data.availability.days is list && data.availability.days.size() <= 7 &&
+        (data.availability.days.size() == 0 || data.availability.days[0] is string) &&
+        data.availability.startTime is string && data.availability.startTime.size() == 5 &&
+        data.availability.endTime is string && data.availability.endTime.size() == 5 &&
+        data.imageKey in ['manor', 'townhouse', 'loft', 'abbey'] &&
+        data.active is bool;
+    }
+
+    function isValidVisit(data, visitId) {
+      return data.keys().hasAll([
+          'visitId', 'clientId', 'propertyId', 'realtorId', 'assignedAgentId',
+          'assignedAgentEmail', 'visitDate', 'startTime', 'endTime', 'status',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visitId', 'clientId', 'propertyId', 'realtorId', 'assignedAgentId',
+          'assignedAgentEmail', 'visitDate', 'startTime', 'endTime', 'status',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.visitId) && data.visitId == visitId &&
+        isValidId(data.clientId) &&
+        isValidId(data.propertyId) &&
+        data.realtorId is string && data.realtorId.size() <= 128 &&
+        isValidId(data.assignedAgentId) &&
+        data.assignedAgentEmail is string && data.assignedAgentEmail.size() >= 3 && data.assignedAgentEmail.size() <= 200 &&
+        data.visitDate is string && data.visitDate.size() == 10 && data.visitDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^\\d{2}:\\d{2}$') &&
+        data.endTime is string && data.endTime.size() == 5 && data.endTime.matches('^\\d{2}:\\d{2}$') &&
+        data.status in ['pending', 'confirmed', 'completed', 'cancelled'] &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+
+      // Prevent self-assigned admin privilege: non-bootstrapped users may only register as 'agent'
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        (isBootstrappedAdmin() || incoming().role == 'agent');
+
+      allow update: if isValidId(userId) &&
+        isValidUser(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'role', 'phone'])) ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'phone']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) &&
+        isEmailVerified() &&
+        (isAdmin() || request.auth.token.email in existing().assignedAgentEmails);
+
+      allow list: if isEmailVerified() &&
+        (isBootstrappedAdmin() || request.auth.token.email in resource.data.assignedAgentEmails);
+
+      allow create: if isValidId(clientId) &&
+        isAdmin() &&
+        isValidClient(incoming(), clientId) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(clientId) &&
+        isAdmin() &&
+        isValidClient(incoming(), clientId) &&
+        incoming().clientId == existing().clientId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'phoneNumber', 'email', 'realtorId', 'propertyId',
+          'requirements', 'preferredVisitDate', 'preferredTime', 'assignedAgentEmails'
+        ]);
+
+      allow delete: if isValidId(clientId) && isAdmin();
+    }
+
+    match /realtors/{realtorId} {
+      allow get: if isValidId(realtorId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isValidId(realtorId) &&
+        isAdmin() &&
+        isValidRealtor(incoming(), realtorId) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(realtorId) &&
+        isAdmin() &&
+        isValidRealtor(incoming(), realtorId) &&
+        incoming().realtorId == existing().realtorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'agencyName', 'phoneNumber', 'email']);
+
+      allow delete: if isValidId(realtorId) && isAdmin();
+    }
+
+    match /agents/{agentId} {
+      allow get: if isValidId(agentId) &&
+        isEmailVerified() &&
+        (
+          isAdmin() ||
+          existing().userUid == request.auth.uid ||
+          existing().email == request.auth.token.email
+        );
+
+      allow list: if isEmailVerified() &&
+        (
+          isBootstrappedAdmin() ||
+          resource.data.userUid == request.auth.uid ||
+          resource.data.email == request.auth.token.email
+        );
+
+      allow create: if isValidId(agentId) &&
+        isAdmin() &&
+        isValidAgent(incoming(), agentId) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(agentId) &&
+        isEmailVerified() &&
+        isValidAgent(incoming(), agentId) &&
+        incoming().agentId == existing().agentId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'userUid', 'fullName', 'phoneNumber', 'email',
+              'workingDays', 'workingHours', 'unavailableDates', 'active'
+            ])
+          ) ||
+          (
+            (existing().userUid == request.auth.uid || existing().email == request.auth.token.email) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['unavailableDates', 'userUid'])
+          )
+        );
+
+      allow delete: if isValidId(agentId) && isAdmin();
+    }
+
+    match /properties/{propertyId} {
+      allow get: if isValidId(propertyId) && isEmailVerified();
+      allow list: if isEmailVerified();
+
+      allow create: if isValidId(propertyId) &&
+        isAdmin() &&
+        isValidProperty(incoming(), propertyId);
+
+      allow update: if isValidId(propertyId) &&
+        isAdmin() &&
+        isValidProperty(incoming(), propertyId) &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'propertyName', 'address', 'propertyType', 'price',
+          'visitDuration', 'availability', 'imageKey', 'active'
+        ]);
+
+      allow delete: if isValidId(propertyId) && isAdmin();
+    }
+
+    match /visits/{visitId} {
+      allow get: if isValidId(visitId) &&
+        isEmailVerified() &&
+        (isAdmin() || existing().assignedAgentEmail == request.auth.token.email);
+
+      allow list: if isEmailVerified() &&
+        (isBootstrappedAdmin() || resource.data.assignedAgentEmail == request.auth.token.email);
+
+      allow create: if isValidId(visitId) &&
+        isAdmin() &&
+        isValidVisit(incoming(), visitId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/clients/$(incoming().clientId)) &&
+        exists(/databases/$(database)/documents/properties/$(incoming().propertyId)) &&
+        exists(/databases/$(database)/documents/agents/$(incoming().assignedAgentId));
+
+      allow update: if isValidId(visitId) &&
+        isEmailVerified() &&
+        isValidVisit(incoming(), visitId) &&
+        incoming().visitId == existing().visitId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'clientId', 'propertyId', 'realtorId', 'assignedAgentId', 'assignedAgentEmail',
+              'visitDate', 'startTime', 'endTime', 'status', 'notes', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().assignedAgentEmail == request.auth.token.email &&
+            existing().status in ['pending', 'confirmed'] &&
+            incoming().status in ['confirmed', 'completed', 'cancelled'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(visitId) && isAdmin();
+    }
+  }
+}

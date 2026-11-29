@@ -1,0 +1,6 @@
+{
+  "name": "Blackthorn Property Desk",
+  "description": "Gothic architectural repossessed estate portfolio desk with real-time Firebase Firestore persistence, field inspections, title lien tracking, and disposition management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

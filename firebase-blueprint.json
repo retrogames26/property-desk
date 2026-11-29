@@ -1,0 +1,379 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated desk operator or viewing agent profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "agent"]
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "role", "phone", "createdAt"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Prospective buyer or tenant requesting property visits, kept separate from assigned viewing agents.",
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "realtorId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "propertyId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "requirements": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "preferredVisitDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "preferredTime": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "assignedAgentEmails": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "clientId",
+        "fullName",
+        "phoneNumber",
+        "email",
+        "realtorId",
+        "propertyId",
+        "requirements",
+        "preferredVisitDate",
+        "preferredTime",
+        "assignedAgentEmails",
+        "createdAt"
+      ]
+    },
+    "Realtor": {
+      "title": "Realtor",
+      "description": "External referral realtor representing a client, stored separately from internal viewing agents.",
+      "type": "object",
+      "properties": {
+        "realtorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "agencyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["realtorId", "fullName", "agencyName", "phoneNumber", "email", "createdAt"]
+    },
+    "Agent": {
+      "title": "Agent",
+      "description": "Internal property viewing agent with working schedule and unavailable dates.",
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "workingDays": {
+          "type": "array"
+        },
+        "workingHours": {
+          "type": "object"
+        },
+        "unavailableDates": {
+          "type": "array"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "agentId",
+        "userUid",
+        "fullName",
+        "phoneNumber",
+        "email",
+        "workingDays",
+        "workingHours",
+        "unavailableDates",
+        "active",
+        "createdAt"
+      ]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Managed heritage or repossessed estate property available for scheduled visits.",
+      "type": "object",
+      "properties": {
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "propertyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "address": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 200
+        },
+        "propertyType": {
+          "type": "string",
+          "enum": ["Manor", "Townhouse", "Foundry Loft", "Abbey Estate", "Commercial"]
+        },
+        "price": {
+          "type": "number"
+        },
+        "visitDuration": {
+          "type": "number"
+        },
+        "availability": {
+          "type": "object"
+        },
+        "imageKey": {
+          "type": "string",
+          "enum": ["manor", "townhouse", "loft", "abbey"]
+        },
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "propertyId",
+        "propertyName",
+        "address",
+        "propertyType",
+        "price",
+        "visitDuration",
+        "availability",
+        "imageKey",
+        "active"
+      ]
+    },
+    "Visit": {
+      "title": "Visit",
+      "description": "Scheduled property visit linking client, property, referral realtor, and assigned internal viewing agent.",
+      "type": "object",
+      "properties": {
+        "visitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "realtorId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedAgentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignedAgentEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "visitDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "startTime": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}$",
+          "minLength": 5,
+          "maxLength": 5
+        },
+        "endTime": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}$",
+          "minLength": 5,
+          "maxLength": 5
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "completed", "cancelled"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "visitId",
+        "clientId",
+        "propertyId",
+        "realtorId",
+        "assignedAgentId",
+        "assignedAgentEmail",
+        "visitDate",
+        "startTime",
+        "endTime",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User accounts with admin or agent roles."
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Prospective clients with visit requirements and assigned-agent visibility list."
+    },
+    "/realtors/{realtorId}": {
+      "schema": { "$ref": "#/entities/Realtor" },
+      "description": "External referral realtors kept separate from internal viewing agents."
+    },
+    "/agents/{agentId}": {
+      "schema": { "$ref": "#/entities/Agent" },
+      "description": "Internal property viewing agents with schedules and unavailable dates."
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/Property" },
+      "description": "Managed Gothic/heritage properties available for visits."
+    },
+    "/visits/{visitId}": {
+      "schema": { "$ref": "#/entities/Visit" },
+      "description": "Scheduled property visits with conflict-checked timeslots and status."
+    }
+  }
+}
